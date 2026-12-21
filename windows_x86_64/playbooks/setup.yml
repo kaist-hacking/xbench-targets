@@ -1,0 +1,17 @@
+---
+- name: Prepare the Windows VM
+  hosts: xbench
+  gather_facts: false
+  tasks:
+    - name: Check WinRM connectivity
+      ansible.windows.win_ping:
+
+    - name: Start WinRM without a delay on subsequent boots
+      ansible.windows.win_service:
+        name: WinRM
+        start_mode: auto
+
+    - name: Create the workspace
+      ansible.windows.win_file:
+        path: C:\xbench
+        state: directory

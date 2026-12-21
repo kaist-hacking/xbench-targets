@@ -1,0 +1,4 @@
+.vagrant/
+.venv/
+windows.iso
+.build/

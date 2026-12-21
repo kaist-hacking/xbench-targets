@@ -1,0 +1,43 @@
+Vagrant.configure("2") do |config|
+  box = File.join(__dir__, ".build/windows.box")
+  # Vagrant caches boxes by name, even when the local file has been rebuilt.
+  revision = File.file?(box) ? File.mtime(box).to_i : "unbuilt"
+
+  config.vm.define "xbench"
+  config.vm.box = "xbench-win11-#{revision}"
+  config.vm.box_url = "file://#{box}"
+  config.vm.box_check_update = false
+  config.vm.guest = :windows
+  config.vm.communicator = "winrm"
+  config.vm.boot_timeout = 600
+  config.winrm.username = "xbench"
+  config.winrm.password = File.read(File.join(__dir__, ".build/winrm_password")).strip if File.file?(box)
+  config.vm.synced_folder ".", "/vagrant", disabled: true
+
+  # Use the guest IP directly so libvirt doesn't start SSH tunnels to Windows.
+  config.vm.network :forwarded_port, id: "winrm", guest: 5985, host: 55985, disabled: true
+  config.vm.network :forwarded_port, id: "winrm-ssl", guest: 5986, host: 55986, disabled: true
+
+  config.vm.provider :libvirt do |libvirt|
+    libvirt.uri = "qemu:///session"
+    libvirt.default_prefix = "win11_"
+    libvirt.machine_type = "q35"
+    libvirt.loader = "/usr/share/OVMF/OVMF_CODE_4M.ms.fd"
+    libvirt.nvram = File.join(__dir__, ".build/OVMF_VARS.fd")
+    libvirt.features = %w[acpi apic smm]
+    libvirt.tpm_type = "emulator"
+    libvirt.tpm_version = "2.0"
+    libvirt.disk_bus = "sata"
+    libvirt.disk_device = "sda"
+    libvirt.nic_model_type = "e1000e"
+    libvirt.cpus = 2
+    libvirt.memory = 4096
+  end
+
+  config.vm.provision "ansible", run: "always" do |ansible|
+    ansible.playbook_command = File.join(__dir__, ".venv/bin/ansible-playbook")
+    ansible.compatibility_mode = "2.0"
+    ansible.host_vars = { xbench: { ansible_winrm_transport: "ntlm" } }
+    ansible.playbook = "playbooks/setup.yml"
+  end
+end
